@@ -91,7 +91,7 @@ the release page.
 
 ### First launch
 
-1. Click the KeyPace icon in the menu bar, then **Grant Access**.
+1. In the welcome window, click **Allow…** next to Input Monitoring.
 2. In System Settings → Privacy & Security → **Input Monitoring**, turn on KeyPace.
 3. Start typing anywhere. Tracking starts within a second, without a relaunch.
 

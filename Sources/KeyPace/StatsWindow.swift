@@ -60,17 +60,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         MainActor.assumeIsolated {
             _ = AppModel.shared
-            // Dev: KeyPace --render-popover out.png renders the menu bar popover to an image.
-            if let i = CommandLine.arguments.firstIndex(of: "--render-popover"), i + 1 < CommandLine.arguments.count {
-                let host = NSHostingView(rootView: MenuBarView().environment(AppModel.shared))
-                host.frame.size = host.fittingSize
+            // Dev: KeyPace --render-popover out.png (or --render-welcome) renders that view to an image.
+            let args = CommandLine.arguments
+            if let i = args.firstIndex(where: { ["--render-popover", "--render-welcome"].contains($0) }), i + 1 < args.count {
+                let host: NSView
+                if args[i] == "--render-welcome" {
+                    host = Welcome.makeView()
+                } else {
+                    host = NSHostingView(rootView: MenuBarView().environment(AppModel.shared))
+                    host.frame.size = host.fittingSize
+                }
                 let panel = NSPanel(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
                 panel.contentView = host
                 panel.orderFrontRegardless()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
                     host.cacheDisplay(in: host.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[i + 1]))
                     exit(0)
                 }
                 return
@@ -78,6 +84,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if atLogin {
                 // The window scene opens by default; stay quiet when started at login.
                 DispatchQueue.main.async { StatsWindowController.shared.closeIfOpen() }
+            } else if Welcome.isNeeded {
+                DispatchQueue.main.async {
+                    StatsWindowController.shared.closeIfOpen()
+                    Welcome.show()
+                }
             } else {
                 StatsWindowController.shared.show()
             }

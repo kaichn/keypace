@@ -80,6 +80,8 @@ enum Prefs {
     /// End of a timed pause (seconds since 1970); 0 while paused until resumed.
     static let pausedUntil = "pausedUntil"
     static let pauseWhileGaming = "pauseWhileGaming"
+    /// The first-launch window was finished.
+    static let welcomed = "welcomed"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
