@@ -65,7 +65,9 @@ struct GameRulesTests {
     func appleDatabase() {
         let r = GameRules.load()
         #expect(r.allowPartialPaths.contains("steamapps/common"))
-        if FileManager.default.fileExists(atPath: GameRules.assetDir.path) {
+        // macOS can remove the database and leave only its index file, so look for the asset itself.
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: GameRules.assetDir.path)) ?? []
+        if files.contains(where: { $0.hasSuffix(".asset") }) {
             #expect(r.blockBundleIDs.contains("com.epicgames.EpicGamesLauncher"))
             #expect(r.isGame(bundleID: nil, processName: "RobloxPlayer", executablePath: nil, category: nil))
         }

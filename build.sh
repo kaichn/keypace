@@ -2,7 +2,7 @@
 # Builds KeyPace.app with SwiftPM + Xcode's tools (actool for the icon).
 #   ./build.sh            -> build/KeyPace.app
 #   ./build.sh install    -> also copies it to /Applications and launches it
-#   ./build.sh release    -> universal (Apple silicon + Intel) build, zipped in dist/ for GitHub
+#   ./build.sh release    -> universal (Apple silicon + Intel) build, notarized and zipped in dist/ for GitHub
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -43,7 +43,13 @@ cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
 # certificate keeps the app's identity the same across rebuilds, so Input Monitoring and the
 # Keychain's "Always Allow" for the ApeKey survive updates. Falls back to ad-hoc signing.
 SIGN_ID="$(security find-identity -p codesigning 2>/dev/null | awk '/"KeyPace Local Signing"/ {print $2; exit}')"
-codesign --force --sign "${SIGN_ID:--}" --identifier com.charl.keypace "$APP"
+HARDEN=()
+if [[ "${1:-}" == "release" ]]; then
+  DEV_ID="$(security find-identity -v -p codesigning | awk '/"Developer ID Application:/ {print $2; exit}')"
+  [[ -n "$DEV_ID" ]] || { echo "error: a release needs a Developer ID Application certificate" >&2; exit 1; }
+  SIGN_ID="$DEV_ID"; HARDEN=(--options runtime --timestamp)
+fi
+codesign --force --sign "${SIGN_ID:--}" "${HARDEN[@]}" --identifier com.charl.keypace "$APP"
 echo "Signed with: ${SIGN_ID:-ad-hoc}"
 echo "Built $APP"
 
@@ -58,6 +64,14 @@ fi
 if [[ "${1:-}" == "release" ]]; then
   VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
   mkdir -p dist
+  # Release archives are notarized: Apple checks the upload, and the stapled ticket lets the app
+  # open without a warning, even offline. The login is stored in the keychain profile.
+  NOTARY_ZIP="build/notarize.zip"
+  ditto -c -k --norsrc --keepParent "$APP" "$NOTARY_ZIP"
+  xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "${NOTARY_PROFILE:-minicrab-notary}" --wait | tee "build/notary.log"
+  grep -q "status: Accepted" "build/notary.log"
+  xcrun stapler staple "$APP"
+  spctl --assess --type execute --verbose "$APP"
   ZIP="dist/KeyPace-$VERSION.zip"
   rm -f "$ZIP"
   # ditto keeps the code signature intact (plain zip can break it); --norsrc leaves out
