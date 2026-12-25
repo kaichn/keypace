@@ -221,6 +221,12 @@ build.sh                Test, build, bundle, sign, install, package releases
   runs the app against a different folder, leaving your real data alone. Quit the
   installed copy first, or both will record your typing.
 
+## Support
+
+KeyPace is free. If it's useful to you, you can buy me a coffee:
+
+<a href="https://buymeacoffee.com/kaichn"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48"></a>
+
 ## License
 
 [MIT](LICENSE)
