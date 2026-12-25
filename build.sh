@@ -18,9 +18,11 @@ BIN_DIR="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 BIN="$BIN_DIR/KeyPace"
 
 # Compile the layered Liquid Glass icon (Resources/AppIcon.icon, editable in Icon Composer).
+# Absolute paths: actool runs in a background Xcode service that resolves relative paths
+# against its own working directory, which may be another project.
 ICON_OUT="$BIN_DIR/icon"
 rm -rf "$ICON_OUT"; mkdir -p "$ICON_OUT"
-xcrun actool Resources/AppIcon.icon --compile "$ICON_OUT" --platform macosx \
+xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$ICON_OUT" --platform macosx \
   --minimum-deployment-target 26.0 --app-icon AppIcon \
   --output-partial-info-plist "$ICON_OUT/partial.plist" >/dev/null
 
