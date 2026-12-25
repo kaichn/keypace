@@ -77,14 +77,7 @@ Requires **macOS 26 (Tahoe) or later**, on Apple silicon or Intel.
 
 1. Download **KeyPace-x.y.zip** from the [latest release](https://github.com/kaichn/keypace/releases/latest).
 2. Unzip it and move **KeyPace.app** to your **Applications** folder.
-3. Open it. macOS shows *"KeyPace" Not Opened*, because the app isn't notarized by Apple
-   (that needs a paid developer account). Click **Done**, then:
-   - Open System Settings → **Privacy & Security**, scroll down to the message about KeyPace,
-     click **Open Anyway** and confirm with your password.
-   - Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/KeyPace.app`
-
-   You only have to do this once. Updates are signed with the same certificate, so macOS
-   keeps your permissions.
+3. Open it. The app is notarized by Apple; confirm once that you want to open it.
 
 To check a download, compare `shasum -a 256 KeyPace-x.y.zip` with the `.sha256` file on
 the release page.

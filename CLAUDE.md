@@ -22,8 +22,8 @@ public at github.com/kaichn/keypace. See README.md for features, definitions and
    `dist/KeyPace-<version>.zip` plus a `.sha256`.
 3. Commit, then `git tag -a v<version>`, then `git push --follow-tags`.
 4. Run `gh release create v<version> dist/KeyPace-<version>.zip dist/KeyPace-<version>.zip.sha256`.
-   - **Release notes:** list only what changed (Fixed / Added / Changed). No install or
-     Gatekeeper steps; the README covers those.
+   - **Release notes:** list only what changed (Fixed / Added / Changed). No install
+     steps; the README covers those.
    - **Version numbers:** the user picks them. Don't assume the next one.
 
 ## Building
