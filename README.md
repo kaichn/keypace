@@ -15,7 +15,7 @@ terminal, mail or chat) without taking typing tests. It keeps a history, so you 
 your everyday speed changes over days and months, and it compares that with your
 [Monkeytype](https://monkeytype.com) results if you connect an account.
 
-It counts keystrokes only. The text you type is never read, stored or sent anywhere.
+It counts keystrokes only. The text you type is never stored or sent anywhere.
 
 <p align="center">
   <img src="docs/screenshots/overview.png" alt="KeyPace statistics window showing today's pace of 70 WPM against a typical range of 60 to 71 and a Monkeytype personal best of 76, with a daily pace chart" width="820">
@@ -120,15 +120,15 @@ macOS ties the Input Monitoring permission and Keychain access to the app's sign
 ad-hoc signature changes with every build, so after each rebuild macOS would ask again.
 `scripts/make-signing-cert.sh` creates a self-signed certificate called
 **KeyPace Local Signing** in your login Keychain. `build.sh` signs with it automatically when
-it exists and signs ad-hoc when it doesn't. To remove it later, open Keychain Access → login →
+it exists (a Developer ID certificate goes first) and signs ad-hoc when there is neither. To remove it later, open Keychain Access → login →
 My Certificates and delete it.
 
 ## How speed is measured
 
 | Term | Definition |
 | --- | --- |
-| **Net characters** | Characters typed minus backspaces. Each backspace removes one character. |
-| **Active time** | Time spent typing. Gaps longer than the pause threshold (default 2 s) count as thinking time and are left out. |
+| **Net characters** | Characters typed minus backspaces. Each backspace removes one character; deleting text from before the session is ignored. |
+| **Active time** | Time spent typing. Gaps longer than the pause threshold (default 2 s) count as thinking time and are left out. The first key after a pause counts with your average gap. |
 | **Speed (WPM)** | Net characters ÷ 5 per active minute, the same definition Monkeytype uses. BPM = WPM × 5. |
 | **Peak burst** | The most net characters in any 10 seconds of active time. |
 | **Accuracy (est.)** | The share of keystrokes that weren't deleted again. |

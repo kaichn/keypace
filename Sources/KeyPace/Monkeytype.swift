@@ -82,14 +82,17 @@ final class MonkeytypeSync {
 
     func setKey(_ key: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { Keychain.delete() } else { Keychain.save(trimmed) }
+        let stored = trimmed.isEmpty ? Keychain.delete() : Keychain.save(trimmed)
         cachedKey = trimmed.isEmpty ? nil : trimmed
         hasKey = !trimmed.isEmpty
-        lastError = nil
+        lastError = stored ? nil : Self.keychainError
     }
 
+    private static let keychainError =
+        "The Keychain refused the change. In Keychain Access, delete the item com.charl.keypace.monkeytype, then try again."
+
     func forget() {
-        Keychain.delete()
+        lastError = Keychain.delete() ? nil : Self.keychainError
         cachedKey = nil
         hasKey = false
         results = []
@@ -102,20 +105,29 @@ final class MonkeytypeSync {
     func autoSyncIfDue() {
         guard hasKey else { return }
         if let lastSync, Date().timeIntervalSince(lastSync) < 6 * 3600 { return }
+        // After a failed attempt wait an hour, also across relaunches, to stay under the limit.
+        let now = Date().timeIntervalSince1970
+        guard abs(now - UserDefaults.standard.double(forKey: "monkeytypeLastAttempt")) >= 3600 else { return }
+        UserDefaults.standard.set(now, forKey: "monkeytypeLastAttempt")
         Task { await sync() }
     }
 
     func sync() async {
         guard hasKey, !isSyncing else { return }
-        if cachedKey == nil { cachedKey = Keychain.read() }
+        isSyncing = true
+        lastError = nil
+        defer { isSyncing = false }
+        if cachedKey == nil {
+            // macOS may ask the user first, so don't block the app while waiting.
+            let saved = await Task.detached { Keychain.read() }.value
+            guard hasKey else { return }  // disconnected meanwhile
+            if cachedKey == nil { cachedKey = saved }
+        }
         guard let key = cachedKey else {
             lastError = "The saved ApeKey couldn't be read from the Keychain. Paste it again to reconnect."
             hasKey = false
             return
         }
-        isSyncing = true
-        lastError = nil
-        defer { isSyncing = false }
         do {
             // Only ask for results newer than what we already have.
             var path = "/results?limit=1000"
@@ -123,9 +135,11 @@ final class MonkeytypeSync {
                 path += "&onOrAfterTimestamp=\(Int(newest) + 1)"
             }
             let fresh: [MTResult] = try await get(path, key: key) ?? []
+            guard cachedKey == key else { return }  // disconnected, or a new key, while waiting
             var byID = Dictionary(results.map { ($0._id, $0) }, uniquingKeysWith: { a, _ in a })
             for r in fresh { byID[r._id] = r }
             results = byID.values.sorted { $0.timestamp < $1.timestamp }
+            saveCache()  // keep them even if a personal best fails below
 
             var pbs: [MTTimePB] = []
             for seconds in [15, 30, 60, 120] {
@@ -133,11 +147,12 @@ final class MonkeytypeSync {
                     pbs.append(MTTimePB(seconds: seconds, best: best))
                 }
             }
+            guard cachedKey == key else { return }
             personalBests = pbs
             lastSync = Date()
             saveCache()
         } catch {
-            lastError = error.localizedDescription
+            if cachedKey == key { lastError = error.localizedDescription }
         }
     }
 
@@ -197,11 +212,14 @@ enum Keychain {
          kSecAttrAccount as String: account]
     }
 
-    static func save(_ value: String) {
-        delete()
-        var item = query
-        item[kSecValueData as String] = Data(value.utf8)
-        SecItemAdd(item as CFDictionary, nil)
+    static func save(_ value: String) -> Bool {
+        _ = delete()
+        let data = [kSecValueData as String: Data(value.utf8)]
+        let status = SecItemAdd(query.merging(data) { $1 } as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            return SecItemUpdate(query as CFDictionary, data as CFDictionary) == errSecSuccess
+        }
+        return status == errSecSuccess
     }
 
     static func read() -> String? {
@@ -213,5 +231,7 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func delete() { SecItemDelete(query as CFDictionary) }
+    static func delete() -> Bool {
+        [errSecSuccess, errSecItemNotFound].contains(SecItemDelete(query as CFDictionary))
+    }
 }

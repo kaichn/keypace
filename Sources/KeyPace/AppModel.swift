@@ -52,6 +52,7 @@ final class AppModel {
         pausedUntil = paused && until > 0 ? Date(timeIntervalSince1970: until) : nil
         pauseWhileGaming = UserDefaults.standard.bool(forKey: Prefs.pauseWhileGaming)
         sessions = store.all()
+        shortBursts = loadShortBursts()
         monitor.onKey = { [weak self] kind, t, pid in self?.handle(kind, at: t, target: pid) }
 
         let nc = NSWorkspace.shared.notificationCenter
@@ -59,7 +60,7 @@ final class AppModel {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
                 self?.frontApp = app
-                self?.log.info("app activated: \(app?.bundleIdentifier ?? "nil", privacy: .public)")
+                self?.log.info("app activated: \(app?.bundleIdentifier ?? "nil", privacy: .private)")
                 self?.finishLiveSession()  // a session never spans two apps
                 // The "Game Mode on" banner activates briefly; the game is still being played.
                 if app?.bundleIdentifier != "com.apple.GameOverlayUI" { self?.updateGaming(for: app) }
@@ -97,7 +98,13 @@ final class AppModel {
         // Only assign on change: every assignment re-renders observing views.
         let granted = KeyMonitor.hasPermission
         if granted != hasPermission { hasPermission = granted }
-        if !granted { return }
+        // Without permission, or when macOS switched the tap off for good, drop the dead tap so
+        // that a new one is made once it can work again.
+        if !granted || !monitor.isRunning { monitor.stop() }
+        if !granted {
+            if monitorRunning { monitorRunning = false }
+            return
+        }
         let running = monitor.start()
         if running != monitorRunning { monitorRunning = running }
     }
@@ -108,10 +115,9 @@ final class AppModel {
     }
 
     private func tick() {
-        // Pick up permission granted in System Settings without a relaunch.
-        if !monitorRunning {
-            startMonitoring()
-        }
+        // Notice permission granted or taken away in System Settings without a relaunch.
+        startMonitoring()
+        monkeytype.autoSyncIfDue()
         if let pausedUntil, Date() >= pausedUntil {
             paused = false
         }
@@ -173,8 +179,18 @@ final class AppModel {
     @ObservationIgnored private var appsByPID: [pid_t: NSRunningApplication] = [:]
 
     /// Bursts too short to save on their own (a Spotlight search, a quick reply), pooled per
-    /// app until they add up to a full session. Kept for the current day only.
-    @ObservationIgnored private var shortBursts: [String: LiveSession] = [:]
+    /// app until they add up to a full session. Kept for the current day only, and on disk so
+    /// that quitting doesn't lose them (counts and timing only, like sessions).
+    @ObservationIgnored private var shortBursts: [String: LiveSession] = [:] {
+        didSet { try? JSONEncoder().encode(shortBursts).write(to: shortBurstsURL, options: .atomic) }
+    }
+    @ObservationIgnored private let shortBurstsURL = AppPaths.dataDir.appendingPathComponent("short-bursts.json")
+
+    private func loadShortBursts() -> [String: LiveSession] {
+        guard let data = try? Data(contentsOf: shortBurstsURL),
+              let saved = try? JSONDecoder().decode([String: LiveSession].self, from: data) else { return [:] }
+        return saved.filter { Calendar.current.isDateInToday($0.value.start) }
+    }
 
     private func handle(_ kind: KeyKind, at t: TimeInterval, target: pid_t) {
         guard !paused else { return }
@@ -222,19 +238,35 @@ final class AppModel {
             toSave = pooled
         }
         guard var session = toSave.finished(minChars: minChars) else { return }
-        log.info("session saved in \(s.appBundleID, privacy: .public): \(session.chars) chars")
         session.id = store.insert(session)
+        guard session.id != 0 else {
+            // Not saved (database busy or disk full): keep it and try again with the next burst.
+            log.error("session could not be saved")
+            toSave.burstWindow = []
+            shortBursts[s.appBundleID] = toSave
+            return
+        }
+        log.info("session saved in \(s.appBundleID, privacy: .public): \(session.chars) chars")
         sessions.append(session)
     }
 
     func delete(ids: Set<Int64>) {
-        store.delete(ids: ids)
+        guard store.delete(ids: ids) else { return Self.showDeleteError() }
         sessions.removeAll { ids.contains($0.id) }
     }
 
     func deleteAll() {
-        store.deleteAll()
+        guard store.deleteAll() else { return Self.showDeleteError() }
         sessions.removeAll()
+        live = nil
+        shortBursts = [:]
+    }
+
+    private static func showDeleteError() {
+        let alert = NSAlert()
+        alert.messageText = "The sessions couldn't be deleted"
+        alert.informativeText = "Another program may be using KeyPace's database. Nothing was removed. Try again in a moment."
+        alert.runModal()
     }
 
     // MARK: Derived
@@ -278,6 +310,10 @@ final class AppModel {
             csv += "\(iso.string(from: s.start)),\(iso.string(from: s.end)),\"\(name)\",\(s.appBundleID),\(s.chars),\(s.backspaces),"
             csv += String(format: "%.1f,%.1f,%.0f,%.1f,%.3f\n", s.activeSeconds, s.wpm, s.cpm, s.peakWPM, s.accuracy)
         }
-        try? csv.write(to: url, atomically: true, encoding: .utf8)
+        do {
+            try csv.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 }

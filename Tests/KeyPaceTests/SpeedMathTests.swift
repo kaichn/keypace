@@ -11,7 +11,7 @@ private func type(_ s: inout LiveSession, _ count: Int, every interval: Double, 
 }
 
 private func newSession(at t: Double = 0) -> LiveSession {
-    LiveSession(start: Date(timeIntervalSince1970: 0), at: t, appBundleID: "test", appName: "Test")
+    LiveSession(start: Date(timeIntervalSince1970: t), at: t, appBundleID: "test", appName: "Test")
 }
 
 @Suite("Speed definitions")
@@ -20,8 +20,8 @@ struct SpeedDefinitionTests {
     func steadyTyping() {
         var s = newSession()
         _ = type(&s, 301, every: 0.2, from: 0)          // 300 gaps of 0.2 s = 60 s
-        #expect(abs(s.activeSeconds - 60) < 0.001)
-        #expect(abs(s.wpm - 60.2) < 0.01)                // 301 chars / 5 per minute
+        #expect(abs(s.timedSeconds - 60) < 0.001)
+        #expect(abs(s.wpm - 60) < 0.01)
     }
 
     @Test("Each backspace removes one character from the net count")
@@ -39,7 +39,7 @@ struct SpeedDefinitionTests {
         var s = newSession()
         let end = type(&s, 51, every: 0.2, from: 0)         // 10 s of typing
         _ = type(&s, 51, every: 0.2, from: end + 30)        // 30 s thinking, then 10 s more
-        #expect(abs(s.activeSeconds - 20) < 0.001)
+        #expect(abs(s.timedSeconds - 20) < 0.001)
     }
 
     @Test("A pause exactly at the threshold still counts")
@@ -47,7 +47,26 @@ struct SpeedDefinitionTests {
         var s = newSession()
         s.record(.char, at: 0, pauseThreshold: 2)
         s.record(.char, at: 2, pauseThreshold: 2)
-        #expect(s.activeSeconds == 2)
+        #expect(s.timedSeconds == 2)
+    }
+
+    @Test("Regression: short runs between pauses don't read too fast")
+    func pausesGiveNoFreeCharacters() {
+        var s = newSession()
+        var t = 0.0
+        for _ in 0..<40 { t = type(&s, 5, every: 0.2, from: t) + 3 }   // 60 WPM, 3 s pauses
+        #expect(abs(s.wpm - 60) < 0.01)                                 // used to read 75
+        #expect(s.peakWPM <= 62)
+    }
+
+    @Test("Regression: deleting older text doesn't swallow new typing")
+    func deletingOlderText() {
+        var s = newSession()
+        var t = type(&s, 1, every: 0.2, from: 0)
+        for _ in 0..<200 { t += 0.03; s.record(.backspace, at: t, pauseThreshold: 2) }
+        _ = type(&s, 200, every: 0.2, from: t + 0.2)
+        #expect(s.netChars == 200)                       // only the one typed here was undone
+        #expect(abs(s.wpm - 60) < 1)
     }
 }
 
@@ -118,7 +137,7 @@ struct SavingTests {
         let saved = s.finished(minChars: 30)!
         #expect(saved.chars == 102)
         #expect(abs(saved.end.timeIntervalSince(saved.start) - 50) < 0.001)   // includes the pause
-        #expect(abs(saved.activeSeconds - 20) < 0.001)                         // excludes it
+        #expect(abs(saved.activeSeconds - 20.4) < 0.001)                       // excludes it
     }
 }
 
@@ -144,9 +163,9 @@ struct ShortBurstTests {
         pool.absorb(search(at: 300))
         let saved = try! #require(pool.finished(minChars: 30))
         #expect(saved.chars == 36)
-        #expect(abs(saved.activeSeconds - 6.6) < 0.001)
-        #expect(abs(saved.wpm - 36.0 / 5 / 6.6 * 60) < 0.001)    // same speed as each search
-        #expect(saved.end == saved.start.addingTimeInterval(302.2)) // spans first to last
+        #expect(abs(saved.activeSeconds - 7.2) < 0.001)
+        #expect(abs(saved.wpm - 60) < 0.001)                     // same speed as each search
+        #expect(abs(saved.end.timeIntervalSince(saved.start) - 302.2) < 0.001) // spans first to last
     }
 }
 

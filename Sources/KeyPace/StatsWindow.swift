@@ -81,6 +81,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return
             }
+            if let copy = AppModel.shared.store.damagedCopy {
+                DispatchQueue.main.async {
+                    let alert = NSAlert()
+                    alert.messageText = "KeyPace started a new history"
+                    alert.informativeText = "The old database was damaged and couldn't be read. It was kept as \(copy.lastPathComponent) in \(copy.deletingLastPathComponent().path)."
+                    NSApp.activate()
+                    alert.runModal()
+                }
+            }
             if atLogin {
                 // The window scene opens by default; stay quiet when started at login.
                 DispatchQueue.main.async { StatsWindowController.shared.closeIfOpen() }

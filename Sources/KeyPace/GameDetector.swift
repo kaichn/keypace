@@ -10,7 +10,7 @@ import os
 /// Game Mode's on/off state itself is only available to privileged system tools, so KeyPace
 /// applies the rules directly. That also covers games played in a window, where Game Mode
 /// stays off.
-struct GameRules: Equatable {
+struct GameRules: Equatable, Codable {
     var allowBundleIDs: Set<String> = []
     var allowProcessNames: Set<String> = []
     var allowPartialPaths: [String] = []
@@ -22,20 +22,26 @@ struct GameRules: Equatable {
 
     /// Rules KeyPace adds on top of Apple's.
     static let extras = GameRules(
+        allowBundleIDs: ["com.blizzard.heroesofthestorm"],
+        allowProcessNames: ["RobloxPlayer"],
         allowPartialPaths: [
             "steamapps/common",          // Steam, in case the database is missing
+            "/Epic Games/",              // Epic's default folder, likewise
             "/minecraft/runtime/java",   // official Minecraft launcher
             "PrismLauncher/java/",       // Minecraft through Prism Launcher
         ],
         blockBundleIDs: [
             "com.valvesoftware.steam", "com.valvesoftware.steam.helper",
+            "com.epicgames.EpicGamesLauncher", "net.battle.app",
             "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.brave.Browser",
         ],
         blockProcessNames: ["Steam Helper"]
     )
 
-    /// Apple's database merged with KeyPace's extras.
-    static func load() -> GameRules {
+    /// Apple's database merged with KeyPace's extras. macOS sometimes removes the database, so
+    /// the last good copy is remembered and used until it comes back.
+    static func load(from assetDir: URL = assetDir,
+                     remembered: URL = AppPaths.dataDir.appendingPathComponent("game-rules.json")) -> GameRules {
         var rules = extras
         let fm = FileManager.default
         let assets = (try? fm.contentsOfDirectory(at: assetDir, includingPropertiesForKeys: nil)) ?? []
@@ -44,6 +50,12 @@ struct GameRules: Equatable {
             for case let file as URL in files where file.path.contains("/Personalities/") && file.pathExtension == "plist" {
                 if let data = try? Data(contentsOf: file) { rules.merge(personality: data) }
             }
+        }
+        if rules != extras {
+            try? JSONEncoder().encode(rules).write(to: remembered, options: .atomic)
+        } else if let data = try? Data(contentsOf: remembered),
+                  let saved = try? JSONDecoder().decode(GameRules.self, from: data) {
+            return saved
         }
         return rules
     }

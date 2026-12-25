@@ -30,8 +30,8 @@ public at github.com/kaichn/keypace. See README.md for features, definitions and
 
 - **Day to day:** `./build.sh install` runs the tests, builds, replaces `/Applications/KeyPace.app`
   and relaunches it.
-- **Signing:** `release` signs with Developer ID and notarizes (keychain profile `minicrab-notary`).
-  Other builds are signed with the local "KeyPace Local Signing" certificate. Keep it, so
+- **Signing:** all builds use Developer ID when it exists, so installed builds and releases share one
+  identity; `release` also notarizes (keychain profile `minicrab-notary`). Don't change this, so
   Input Monitoring and Keychain access survive rebuilds.
 - **SDK stamp:** keep the `vtool` stamp in `build.sh`. Without it, macOS runs the app without
   Liquid Glass.
