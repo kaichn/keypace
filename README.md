@@ -4,14 +4,9 @@
 
 <h1 align="center">KeyPace</h1>
 
-<p align="center"><b>Your real typing speed, measured while you work.</b></p>
+<p align="center"><b>Your real typing speed, measured while you do your stuff.</b></p>
 
-> [!NOTE]
-> This app was vibe coded: written with an AI coding assistant ([Claude Code](https://claude.com/claude-code)),
-> with me directing, testing and using it day to day.
-
-KeyPace is a native macOS menu bar app that measures how fast you type in any app (your editor,
-terminal, mail or chat) without taking typing tests. It keeps a history, so you can see how
+KeyPace is a native macOS menu bar app that measures how fast you type in any app without taking typing tests. It keeps a history, so you can see how
 your everyday speed changes over days and months, and it compares that with your
 [Monkeytype](https://monkeytype.com) results if you connect an account.
 
@@ -77,16 +72,10 @@ Requires **macOS 26 (Tahoe) or later**, on Apple silicon or Intel.
 
 1. Download **KeyPace-x.y.zip** from the [latest release](https://github.com/kaichn/keypace/releases/latest).
 2. Unzip it and move **KeyPace.app** to your **Applications** folder.
-3. Open it. The app is notarized by Apple; confirm once that you want to open it.
+3. Open it.
 
 To check a download, compare `shasum -a 256 KeyPace-x.y.zip` with the `.sha256` file on
 the release page.
-
-### First launch
-
-1. In the welcome window, click **Allow…** next to Input Monitoring.
-2. In System Settings → Privacy & Security → **Input Monitoring**, turn on KeyPace.
-3. Start typing anywhere. Tracking starts within a second, without a relaunch.
 
 ## Build from source
 
