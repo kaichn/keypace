@@ -58,6 +58,7 @@ enum Welcome {
 private struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     @State private var launchAtLogin = AppModel.shared.launchAtLogin
+    @AppStorage(UsageCount.key) private var shareUsageCount = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,6 +94,13 @@ private struct WelcomeView: View {
                             model.launchAtLogin = on
                             launchAtLogin = model.launchAtLogin  // macOS can refuse
                         }
+                }
+                WelcomeRow(symbol: "chart.bar", title: "Share anonymous usage count",
+                           detail: "Optional. No uploads. You can change this in Settings.") {
+                    Toggle("Share anonymous usage count", isOn: $shareUsageCount)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .onChange(of: shareUsageCount) { UsageCount.sendIfDue() }
                 }
             }
             .padding(.top, 28)

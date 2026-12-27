@@ -90,6 +90,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     alert.runModal()
                 }
             }
+            UsageCount.sendIfDue()
+            // KeyPace can run for weeks without a relaunch.
+            NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in
+                UsageCount.sendIfDue()
+            }
             if atLogin {
                 // The window scene opens by default; stay quiet when started at login.
                 DispatchQueue.main.async { StatsWindowController.shared.closeIfOpen() }
