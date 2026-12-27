@@ -163,7 +163,8 @@ any time. Your Monkeytype account is subject to Monkeytype's
 
 - KeyPace only sees key-down events, sorts each one into *character* or *backspace*, and throws
   it away. It stores counts and timestamps, never keys or text.
-- No network access except to `api.monkeytype.com`, and only when you've connected an ApeKey.
+- No uploads. Network access is off by default: `api.monkeytype.com` only when you've connected
+  an ApeKey, and GitHub only when you turn on the anonymous usage count.
 - Data stays on your Mac:
   - `~/Library/Application Support/KeyPace/keypace.sqlite`: sessions
   - `~/Library/Application Support/KeyPace/monkeytype.json`: imported Monkeytype data
@@ -185,6 +186,7 @@ Sources/KeyPace/
   MonkeytypePane.swift  Monkeytype comparison
   MenuBarView.swift     Menu bar popover
   SettingsView.swift    Settings window
+  UsageCount.swift      Optional anonymous usage count
   StatsWindow.swift     Window and Dock behaviour, app delegate
   Design.swift          Shared components (cards, pace band, numerals)
 Tests/KeyPaceTests/     Swift Testing suite

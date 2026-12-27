@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.minChars) private var minChars = 30
     @AppStorage(Prefs.excludedApps) private var excludedApps = ""
     @AppStorage(Prefs.showLiveInMenuBar) private var showLive = true
+    @AppStorage(UsageCount.key) private var shareUsageCount = false
     @State private var launchAtLogin = false
     @State private var confirmDelete = false
 
@@ -74,6 +75,10 @@ struct SettingsView: View {
                     }
                 }
                 Text("KeyPace only counts keystrokes (character vs. backspace) and timing. The keys themselves are never stored or sent anywhere.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Share anonymous usage count", isOn: $shareUsageCount)
+                    .onChange(of: shareUsageCount) { UsageCount.sendIfDue() }
+                Text("Off by default. No uploads.")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Database") {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.store.url]) }
