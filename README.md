@@ -70,6 +70,15 @@ It counts keystrokes only. The text you type is never stored or sent anywhere.
 
 Requires **macOS 26 (Tahoe) or later**, on Apple silicon or Intel.
 
+**Homebrew:**
+
+```sh
+brew trust --cask kaichn/tap/keypace   # Homebrew asks this for taps outside its own
+brew install --cask kaichn/tap/keypace
+```
+
+**Download:**
+
 1. Download **KeyPace-x.y.zip** from the [latest release](https://github.com/kaichn/keypace/releases/latest).
 2. Unzip it and move **KeyPace.app** to your **Applications** folder.
 3. Open it.
